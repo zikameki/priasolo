@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anomali</title>
+    <title>Anomali - Dual Video</title>
     <style>
         * {
             margin: 0;
@@ -60,7 +60,7 @@
             border: 1px solid #f0f0f0;
         }
 
-        /* Wrapper untuk video - ini yang membuat video tampil sesuai ukuran asli */
+        /* Wrapper untuk video */
         .video-wrapper {
             background: #0a0a0a;
             display: flex;
@@ -68,6 +68,7 @@
             align-items: center;
             padding: 2rem;
             min-height: 400px;
+            position: relative;
         }
 
         .video-wrapper video {
@@ -75,7 +76,20 @@
             height: auto;
             border-radius: 12px;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-            transition: all 0.3s ease;
+            transition: opacity 0.3s ease;
+        }
+
+        /* Video 2 awalnya disembunyikan */
+        #video2 {
+            display: none;
+        }
+
+        .video-wrapper.swap #video1 {
+            display: none;
+        }
+        
+        .video-wrapper.swap #video2 {
+            display: block;
         }
 
         /* Info Bar */
@@ -152,6 +166,43 @@
 
         .control-btn.play:hover {
             background: #0077ed;
+        }
+
+        /* Toggle Video Button - Special */
+        .control-btn.toggle-video {
+            background: #5856d6;
+            color: white;
+            font-size: 1.1rem;
+        }
+
+        .control-btn.toggle-video:hover {
+            background: #5e5ace;
+        }
+
+        /* Video Indicator */
+        .video-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-left: 1rem;
+        }
+
+        .video-indicator-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #6e6e73;
+            transition: all 0.3s ease;
+        }
+
+        .video-indicator-dot.active {
+            background: #0071e3;
+            transform: scale(1.2);
+        }
+
+        .video-indicator-text {
+            font-size: 0.9rem;
+            color: #6e6e73;
         }
 
         /* Description Card */
@@ -264,22 +315,39 @@
     <div class="main">
         <!-- Video Container -->
         <div class="video-container">
-            <!-- Video Wrapper - Background hitam, video tampil sesuai ukuran asli -->
+            <!-- Video Wrapper -->
             <div class="video-wrapper" id="videoWrapper">
-                <video id="mainVideo" controls playsinline>
+                <!-- Video 1 -->
+                <video id="video1" controls playsinline>
                     <source src="mantra.mp4" type="video/mp4">
                     <source src="mantra.mp4" type="video/ogg">
+                    Browser Anda tidak mendukung tag video.
+                </video>
+                
+                <!-- Video 2 (awalnya hidden) -->
+                <video id="video2" controls playsinline>
+                    <source src="priasolo.mp4" type="video/mp4">
+                    <source src="priasolo.mp4" type="video/ogg">
                     Browser Anda tidak mendukung tag video.
                 </video>
             </div>
 
             <!-- Info Bar -->
             <div class="video-info-bar">
-                <div class="video-meta">
-                    <span class="video-title">Quote</span>
-                    <div class="video-dimension">
-                        <span class="dimension-badge" id="aspectRatio">16:9</span>
-                        <span id="videoResolution">640x360</span>
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <div class="video-meta">
+                        <span class="video-title" id="videoTitle">Quote - Video 1</span>
+                        <div class="video-dimension">
+                            <span class="dimension-badge" id="aspectRatio">16:9</span>
+                            <span id="videoResolution">640x360</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Video Indicator -->
+                    <div class="video-indicator">
+                        <span class="video-indicator-dot" id="indicator1"></span>
+                        <span class="video-indicator-dot" id="indicator2"></span>
+                        <span class="video-indicator-text" id="indicatorText">1/2</span>
                     </div>
                 </div>
                 
@@ -288,6 +356,7 @@
                     <button class="control-btn" onclick="togglePlay()" id="playBtn">▶</button>
                     <button class="control-btn" onclick="toggleMute()" id="muteBtn">🔊</button>
                     <button class="control-btn" onclick="toggleFullscreen()">⛶</button>
+                    <button class="control-btn toggle-video" onclick="toggleVideo()" id="toggleVideoBtn" title="Ganti Video">🔄</button>
                 </div>
             </div>
         </div>
@@ -316,29 +385,110 @@
                     <span class="detail-label">Durasi</span>
                     <span class="detail-value" id="videoDuration">00:00</span>
                 </div>
+                <div class="detail-item">
+                    <span class="detail-label">Video Aktif</span>
+                    <span class="detail-value" id="activeVideoInfo">Video 1</span>
+                </div>
             </div>
         </div>
     </div>
 
     <div class="footer">
-        <p>Video tampil dengan ukuran asli • Object-fit: contain • Background hitam mengisi ruang kosong</p>
+        <p>Video tampil dengan ukuran asli • Toggle button untuk ganti video</p>
     </div>
 
     <script>
-        const video = document.getElementById('mainVideo');
+        const video1 = document.getElementById('video1');
+        const video2 = document.getElementById('video2');
+        const videoWrapper = document.getElementById('videoWrapper');
         const playBtn = document.getElementById('playBtn');
         const muteBtn = document.getElementById('muteBtn');
-        const videoWrapper = document.getElementById('videoWrapper');
         
-        // Deteksi metadata video (ukuran, durasi, dll)
-        video.addEventListener('loadedmetadata', function() {
+        // State
+        let activeVideo = 1; // 1 = video1, 2 = video2
+        
+        // Inisialisasi - video2 disembunyikan
+        video2.style.display = 'none';
+        
+        // Fungsi untuk mendapatkan video yang aktif
+        function getActiveVideo() {
+            return activeVideo === 1 ? video1 : video2;
+        }
+        
+        // Toggle antara video 1 dan 2
+        function toggleVideo() {
+            const oldVideo = getActiveVideo();
+            const wasPlaying = !oldVideo.paused;
+            
+            // Hentikan video lama dan reset ke awal
+            oldVideo.pause();
+            oldVideo.currentTime = 0;
+            
+            // Toggle active video
+            if (activeVideo === 1) {
+                activeVideo = 2;
+                video1.style.display = 'none';
+                video2.style.display = 'block';
+                document.getElementById('videoTitle').textContent = 'Quote - Video 2';
+                document.getElementById('activeVideoInfo').textContent = 'Video 2';
+            } else {
+                activeVideo = 1;
+                video2.style.display = 'none';
+                video1.style.display = 'block';
+                document.getElementById('videoTitle').textContent = 'Quote - Video 1';
+                document.getElementById('activeVideoInfo').textContent = 'Video 1';
+            }
+            
+            // Update indicator
+            updateVideoIndicator();
+            
+            const newVideo = getActiveVideo();
+            newVideo.currentTime = 0; // Mulai dari awal
+            
+            // Update metadata untuk video yang baru
+            if (newVideo.readyState >= 1) {
+                updateMetadata(newVideo);
+            } else {
+                newVideo.addEventListener('loadedmetadata', function() {
+                    updateMetadata(newVideo);
+                }, { once: true });
+            }
+            
+            // Jika sebelumnya playing, play video baru
+            if (wasPlaying) {
+                newVideo.play().catch(e => console.log('Play gagal:', e));
+                playBtn.textContent = '⏸';
+            } else {
+                playBtn.textContent = '▶';
+            }
+        }
+        
+        // Update video indicator
+        function updateVideoIndicator() {
+            const indicator1 = document.getElementById('indicator1');
+            const indicator2 = document.getElementById('indicator2');
+            const indicatorText = document.getElementById('indicatorText');
+            
+            if (activeVideo === 1) {
+                indicator1.classList.add('active');
+                indicator2.classList.remove('active');
+                indicatorText.textContent = '1/2';
+            } else {
+                indicator2.classList.add('active');
+                indicator1.classList.remove('active');
+                indicatorText.textContent = '2/2';
+            }
+        }
+        
+        // Update metadata di UI
+        function updateMetadata(video) {
             const width = video.videoWidth;
             const height = video.videoHeight;
             const ratio = (width / height).toFixed(2);
             const duration = formatDuration(video.duration);
             
             // Hitung aspect ratio
-            let aspectText = '16:9'; // default
+            let aspectText = '16:9';
             if (Math.abs(ratio - 1.78) < 0.05) aspectText = '16:9';
             else if (Math.abs(ratio - 1.33) < 0.05) aspectText = '4:3';
             else if (Math.abs(ratio - 0.56) < 0.05) aspectText = '9:16';
@@ -353,16 +503,22 @@
             document.getElementById('detailAspect').textContent = aspectText;
             document.getElementById('videoDuration').textContent = duration;
             
-            // Hapus loading class
             videoWrapper.classList.remove('loading');
-            
-            console.log('Video loaded:', width, 'x', height);
+        }
+
+        // Deteksi metadata video
+        video1.addEventListener('loadedmetadata', function() {
+            if (activeVideo === 1) updateMetadata(video1);
+        });
+
+        video2.addEventListener('loadedmetadata', function() {
+            if (activeVideo === 2) updateMetadata(video2);
         });
 
         // Loading state
         videoWrapper.classList.add('loading');
 
-        // Format durasi (detik ke menit:detik)
+        // Format durasi
         function formatDuration(seconds) {
             const mins = Math.floor(seconds / 60);
             const secs = Math.floor(seconds % 60);
@@ -371,6 +527,7 @@
 
         // Play/Pause toggle
         function togglePlay() {
+            const video = getActiveVideo();
             if (video.paused) {
                 video.play();
                 playBtn.textContent = '⏸';
@@ -380,27 +537,46 @@
             }
         }
 
-        // Update play button saat video play/pause
-        video.addEventListener('play', function() {
-            playBtn.textContent = '⏸';
+        // Update play button
+        video1.addEventListener('play', function() {
+            if (activeVideo === 1) playBtn.textContent = '⏸';
         });
-
-        video.addEventListener('pause', function() {
-            playBtn.textContent = '▶';
+        video1.addEventListener('pause', function() {
+            if (activeVideo === 1) playBtn.textContent = '▶';
+        });
+        
+        video2.addEventListener('play', function() {
+            if (activeVideo === 2) playBtn.textContent = '⏸';
+        });
+        video2.addEventListener('pause', function() {
+            if (activeVideo === 2) playBtn.textContent = '▶';
         });
 
         // Mute/Unmute
         function toggleMute() {
+            const video = getActiveVideo();
             video.muted = !video.muted;
             muteBtn.textContent = video.muted ? '🔇' : '🔊';
         }
+
+        // Update mute button
+        video1.addEventListener('volumechange', function() {
+            if (activeVideo === 1) {
+                muteBtn.textContent = video1.muted ? '🔇' : '🔊';
+            }
+        });
+        
+        video2.addEventListener('volumechange', function() {
+            if (activeVideo === 2) {
+                muteBtn.textContent = video2.muted ? '🔇' : '🔊';
+            }
+        });
 
         // Fullscreen
         function toggleFullscreen() {
             const container = document.querySelector('.video-container');
             
             if (!document.fullscreenElement) {
-                // Masuk fullscreen
                 if (container.requestFullscreen) {
                     container.requestFullscreen();
                 } else if (container.webkitRequestFullscreen) {
@@ -409,43 +585,40 @@
                     container.msRequestFullscreen();
                 }
             } else {
-                // Keluar fullscreen
                 if (document.exitFullscreen) {
                     document.exitFullscreen();
                 }
             }
         }
 
-        // Update mute button jika video dimute lewat control bawaan
-        video.addEventListener('volumechange', function() {
-            muteBtn.textContent = video.muted ? '🔇' : '🔊';
-        });
-
         // Keyboard shortcuts
         document.addEventListener('keydown', function(e) {
-            // Spasi untuk play/pause
             if (e.code === 'Space') {
                 e.preventDefault();
                 togglePlay();
-            }
-            // M key untuk mute
-            else if (e.code === 'KeyM') {
+            } else if (e.code === 'KeyM') {
                 e.preventDefault();
                 toggleMute();
-            }
-            // F key untuk fullscreen
-            else if (e.code === 'KeyF') {
+            } else if (e.code === 'KeyF') {
                 e.preventDefault();
                 toggleFullscreen();
+            } else if (e.code === 'KeyV') { // V untuk toggle video
+                e.preventDefault();
+                toggleVideo();
             }
         });
 
         // Handle error
-        video.addEventListener('error', function() {
-            console.error('Error loading video');
-            videoWrapper.classList.remove('loading');
-            videoWrapper.innerHTML = '<div style="color:white;padding:2rem;">Gagal memuat video</div>';
+        video1.addEventListener('error', function() {
+            console.error('Error loading video 1');
         });
+        
+        video2.addEventListener('error', function() {
+            console.error('Error loading video 2');
+        });
+
+        // Initialize
+        updateVideoIndicator();
     </script>
 </body>
 </html>
